@@ -56,10 +56,9 @@ jobs:
         working-directory: app
         run: |
           : > assets/fallback.txt
-          for f in vless hysteria2; do
-            curl -fsSL "https://raw.githubusercontent.com/MatinGhanbari/v2ray-configs/main/subscriptions/filtered/subs/$f.txt" \
-              | base64 -d >> assets/fallback.txt || true
-            echo >> assets/fallback.txt
+          R=https://raw.githubusercontent.com
+          for u in 0xRadikal/Free-v2ray-Configs/main/fast/configs.txt morpheusadam/v2ray-config/main/subs/bundles/iran.txt; do
+            curl -fsSL "$R/$u" | grep '://' | head -n 400 >> assets/fallback.txt || true
           done
           grep -c '://' assets/fallback.txt || true
 

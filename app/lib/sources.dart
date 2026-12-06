@@ -22,14 +22,14 @@ class Source {
 const sources = <Source>[
   Source('auto', 'تلقائي (الأسرع)', 'يجمع كل السيرفرات المجانية ويختار الأسرع', SourceKind.auto),
   Source('warp', 'Cloudflare WARP', 'مجاني وسريع، ساعات ينحظر', SourceKind.warp),
-  Source('free1', 'مجاني 1 (VLESS)', 'قائمة مفلترة ومحدّثة', SourceKind.freeList,
+  Source('free1', 'مجاني 1 (الأسرع)', 'مفحوصة ومحدّثة كل 15 دقيقة', SourceKind.freeList,
+      '0xRadikal/Free-v2ray-Configs/main/fast/configs.txt'),
+  Source('free2', 'مجاني 2 (خاص لإيران)', 'Reality و Hysteria2، سيرفرات قريبة (ألمانيا، هولندا، تركيا)', SourceKind.freeList,
+      'morpheusadam/v2ray-config/main/subs/bundles/iran.txt'),
+  Source('free3', 'مجاني 3 (VLESS)', 'قائمة مفلترة', SourceKind.freeList,
       'MatinGhanbari/v2ray-configs/main/subscriptions/filtered/subs/vless.txt'),
-  Source('free2', 'مجاني 2 (Hysteria2)', 'سريع على النت الضعيف', SourceKind.freeList,
-      'MatinGhanbari/v2ray-configs/main/subscriptions/filtered/subs/hysteria2.txt'),
-  Source('free3', 'مجاني 3 (VLESS)', 'قائمة كبيرة', SourceKind.freeList,
-      'barry-far/V2ray-Config/main/Splitted-By-Protocol/vless.txt'),
-  Source('free4', 'مجاني 4 (VLESS)', 'قائمة كبيرة ثانية', SourceKind.freeList,
-      '10ium/ScrapeAndCategorize/main/output_configs/Vless.txt'),
+  Source('free4', 'مجاني 4 (Hysteria2)', 'سريع على النت الضعيف', SourceKind.freeList,
+      '0xRadikal/Free-v2ray-Configs/main/protocols/hysteria2.txt'),
   Source('custom', 'سيرفري الخاص', 'رابط VLESS أو اشتراك تلصقه انت', SourceKind.custom),
 ];
 
