@@ -1,12 +1,18 @@
 # VPN iPhone
 
-تطبيق VPN شخصي للآيفون، مبني بـ Flutter.
+تطبيق VPN شخصي للآيفون، مبني بـ Flutter ومحرك [sing-box](https://github.com/SagerNet/sing-box).
 
-## المرحلة الحالية: نسخة تجربة الشهادة
-- التطبيق يشغّل VPN تجريبي ما يمرر أي ترافك، والنت يبقى يشتغل طبيعي.
-- **إذا طلع رمز VPN فوق بالشاشة** يعني شهادتك تدعم الـVPN، وننتقل للنسخة الحقيقية (sing-box: VLESS Reality و Hysteria2).
+## الميزات
+- **تلقائي**: يجمع كل السيرفرات المجانية ويختار الأسرع.
+- **Cloudflare WARP** مجاني.
+- **قوائم مجانية** (VLESS / Hysteria2) من GitHub، وإذا GitHub محظور يستخدم مرايا أو قائمة محفوظة داخل التطبيق.
+- **سيرفرك الخاص**: الصق رابط vless:// أو رابط اشتراك.
 
 ## تنزيل الـIPA
-من صفحة **Releases** بالمستودع، حمّل آخر ملف `VPN.ipa` ووقّعه بشهادتك.
+من صفحة **Releases** بالمستودع، حمّل آخر `VPN.ipa` ووقّعه بشهادتك (الشهادة لازم تدعم Network Extension).
 
-يتبني تلقائياً بـ GitHub Actions مع كل push.
+## السيرفر الخاص
+شوف `server/install.sh`، ينصب VLESS Reality و Hysteria2 بأمر واحد.
+
+## الترخيص
+ملف `PlatformInterface.swift` مقتبس من sing-box-for-apple (GPL-3.0).

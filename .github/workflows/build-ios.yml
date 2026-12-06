@@ -3,10 +3,14 @@ name: Build iOS IPA
 on:
   push:
     branches: ["**"]
+    paths-ignore: ["server/**", "README.md"]
   workflow_dispatch:
 
 permissions:
   contents: write
+
+env:
+  SING_BOX_VERSION: v1.11.15
 
 jobs:
   build:
@@ -19,6 +23,46 @@ jobs:
           flutter-version: "3.24.5"
           channel: stable
 
+      - name: Analyze Dart code
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos --no-fatal-warnings lib
+
+      - name: Cache sing-box core
+        id: libbox
+        uses: actions/cache@v4
+        with:
+          path: Libbox.xcframework
+          key: libbox-${{ env.SING_BOX_VERSION }}-ios-v1
+
+      - uses: actions/setup-go@v5
+        if: steps.libbox.outputs.cache-hit != 'true'
+        with:
+          go-version: "1.24"
+          cache: false
+
+      - name: Build sing-box core (Libbox.xcframework)
+        if: steps.libbox.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch "$SING_BOX_VERSION" https://github.com/SagerNet/sing-box.git sing-box
+          cd sing-box
+          go install -v github.com/sagernet/gomobile/cmd/gomobile@v0.1.4
+          go install -v github.com/sagernet/gomobile/cmd/gobind@v0.1.4
+          go run ./cmd/internal/build_libbox -target apple -platform ios
+          mv Libbox.xcframework ../
+
+      - name: Bundle fallback free servers
+        working-directory: app
+        run: |
+          : > assets/fallback.txt
+          for f in vless hysteria2; do
+            curl -fsSL "https://raw.githubusercontent.com/MatinGhanbari/v2ray-configs/main/subscriptions/filtered/subs/$f.txt" \
+              | base64 -d >> assets/fallback.txt || true
+            echo >> assets/fallback.txt
+          done
+          grep -c '://' assets/fallback.txt || true
+
       - name: Generate iOS project
         working-directory: app
         run: |
@@ -27,6 +71,7 @@ jobs:
           cp ios_overrides/Runner/Runner.entitlements ios/Runner/Runner.entitlements
           mkdir -p ios/PacketTunnel
           cp ios_overrides/PacketTunnel/* ios/PacketTunnel/
+          cp -R ../Libbox.xcframework ios/PacketTunnel/
           /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName VPN" ios/Runner/Info.plist
 
       - name: Add tunnel extension target
@@ -56,7 +101,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: VPN test build ${{ github.run_number }}
+          name: VPN build ${{ github.run_number }}
           prerelease: true
           target_commitish: ${{ github.sha }}
           files: VPN.ipa
