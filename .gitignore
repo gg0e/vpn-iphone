@@ -1,0 +1,5 @@
+app/ios/
+app/build/
+app/.dart_tool/
+app/Payload/
+*.ipa
