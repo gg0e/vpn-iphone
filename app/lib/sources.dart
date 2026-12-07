@@ -8,6 +8,7 @@ import 'dart:math';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 
+import 'cleanip.dart';
 import 'links.dart';
 import 'warp.dart';
 
@@ -25,6 +26,8 @@ class Source {
 const sources = <Source>[
   Source('auto', 'تلقائي (الأسرع)', 'يجمع كل السيرفرات، يفحصها من تلفونك ويختار الأسرع', SourceKind.auto),
   Source('warp', 'Cloudflare WARP', 'مجاني، 4 منافذ مختلفة', SourceKind.warp),
+  Source('coreforge', 'مجاني 0 (مفحوص بالسرعة) ⭐', 'مرتبة حسب سرعة التنزيل، أنواع تعبر فلترة إيران', SourceKind.freeList,
+      'paranoideveloper/CoreForge-Collector2/main/subscription_raw.txt'),
   Source('free1', 'مجاني 1 (الأسرع)', 'محدّثة كل 15 دقيقة', SourceKind.freeList,
       '0xRadikal/Free-v2ray-Configs/main/fast/configs.txt'),
   Source('free2', 'مجاني 2 (خاص لإيران)', 'Reality و Hysteria2، سيرفرات قريبة', SourceKind.freeList,
@@ -39,9 +42,10 @@ const sources = <Source>[
 /// One server: its sing-box object plus what the UI shows about it.
 class Node {
   final Map<String, dynamic> object;
-  final String name;
+  String name;
   final bool endpoint; // WARP endpoints go in "endpoints", not "outbounds"
   int? tcpMs;
+  bool cdn = false; // behind Cloudflare: can be moved to a clean IP
   Node(this.object, this.name, {this.endpoint = false});
 
   String get tag => object['tag'] as String;
@@ -117,9 +121,63 @@ Future<List<String>> _customLinks(String input) async {
   return splitLinks(text);
 }
 
+bool _cdnCandidate(Node n) {
+  final t = n.object['transport'] as Map<String, dynamic>?;
+  final tls = n.object['tls'] as Map<String, dynamic>?;
+  if (t == null || tls == null || tls['reality'] != null) return false;
+  return const {'ws', 'grpc', 'httpupgrade'}.contains(t['type']);
+}
+
+/// Points a Cloudflare-fronted node at [ip], keeping its SNI and Host.
+void _useCleanIp(Node n, String ip) {
+  final o = n.object;
+  final tls = o['tls'] as Map<String, dynamic>;
+  final t = o['transport'] as Map<String, dynamic>;
+  final host = (tls['server_name'] ?? o['server']).toString();
+  tls['server_name'] = host;
+  if (t['type'] == 'ws') {
+    final h = (t['headers'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+    h['Host'] ??= host;
+    t['headers'] = h;
+  } else if (t['type'] == 'httpupgrade') {
+    t['host'] ??= host;
+  }
+  o['server'] = ip;
+  if (!n.name.contains('☁️')) n.name = '☁️ ${n.name}';
+}
+
 /// TCP-connects to every TCP node from the phone and records the time.
-/// Blocked or dead servers fail here and are dropped.
+/// Blocked or dead servers fail here and are dropped. Cloudflare-fronted
+/// servers are moved to a clean Cloudflare IP found from this network.
 Future<void> _probe(List<Node> nodes, void Function(String) progress) async {
+  // 1) Find Cloudflare-fronted nodes.
+  final cands = nodes.where(_cdnCandidate).toList();
+  if (cands.isNotEmpty) {
+    progress('ديتأكد أي سيرفرات ورا Cloudflare...');
+    for (var i = 0; i < cands.length; i += 40) {
+      await Future.wait(cands.skip(i).take(40).map((n) async {
+        try {
+          var ip = n.server;
+          if (!RegExp(r'^\d+\.\d+\.\d+\.\d+$').hasMatch(ip)) {
+            final r = await InternetAddress.lookup(ip, type: InternetAddressType.IPv4)
+                .timeout(const Duration(seconds: 3));
+            ip = r.first.address;
+          }
+          n.cdn = isCloudflareIp(ip);
+        } catch (_) {}
+      }));
+    }
+  }
+  final cdn = nodes.where((n) => n.cdn).toList();
+  if (cdn.isNotEmpty) {
+    final clean = await findCleanIps(progress);
+    if (clean.isNotEmpty) {
+      for (var i = 0; i < cdn.length; i++) {
+        _useCleanIp(cdn[i], clean[i % clean.length]);
+      }
+    }
+  }
+  // 2) TCP probe everything else.
   final tcp = nodes.where((n) => !n.udp).toList();
   var done = 0;
   for (var i = 0; i < tcp.length; i += 50) {
@@ -140,7 +198,10 @@ Future<void> _probe(List<Node> nodes, void Function(String) progress) async {
 List<Node> _pick(List<Node> nodes, {int tcp = 25, int udp = 6}) {
   final ok = nodes.where((n) => !n.udp && n.tcpMs != null).toList()..sort((a, b) => a.tcpMs!.compareTo(b.tcpMs!));
   final u = nodes.where((n) => n.udp).take(udp).toList();
-  return [...ok.take(tcp), ...u];
+  // Clean-IP Cloudflare nodes all have the same TCP time, so keep up to 10 of them on top.
+  final cdn = ok.where((n) => n.cdn).take(10).toList();
+  final rest = ok.where((n) => !n.cdn).take(max(0, tcp - cdn.length)).toList();
+  return [...rest, ...cdn, ...u];
 }
 
 Future<List<Node>> _warpNodes() async {
@@ -177,7 +238,7 @@ Future<List<Node>> buildNodes(Source s, String customInput, void Function(String
       final lists = await Future.wait(sources
           .where((x) => x.kind == SourceKind.freeList)
           .map((x) => _freeLinks(x).catchError((_) => <String>[])));
-      nodes = [for (final l in lists) ..._parse(l, 70)];
+      nodes = [for (final l in lists) ..._parse(l, 60)];
       if (customInput.trim().isNotEmpty) {
         try {
           nodes.addAll(_parse(await _customLinks(customInput), 30));
