@@ -156,6 +156,12 @@ Future<void> _probe(List<Node> nodes, void Function(String) progress) async {
     progress('ديتأكد أي سيرفرات ورا Cloudflare...');
     for (var i = 0; i < cands.length; i += 40) {
       await Future.wait(cands.skip(i).take(40).map((n) async {
+        // Cloudflare Workers/Pages (e.g. a BPB panel): their DNS is often poisoned in Iran.
+        final sni = ((n.object['tls'] as Map<String, dynamic>)['server_name'] ?? '').toString();
+        if ([n.server, sni].any((h) => h.endsWith('.workers.dev') || h.endsWith('.pages.dev'))) {
+          n.cdn = true;
+          return;
+        }
         try {
           var ip = n.server;
           if (!RegExp(r'^\d+\.\d+\.\d+\.\d+$').hasMatch(ip)) {
