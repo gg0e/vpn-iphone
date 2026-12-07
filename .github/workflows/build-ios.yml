@@ -71,7 +71,11 @@ jobs:
           mkdir -p ios/PacketTunnel
           cp ios_overrides/PacketTunnel/* ios/PacketTunnel/
           cp -R ../Libbox.xcframework ios/PacketTunnel/
-          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName VPN" ios/Runner/Info.plist
+          P=ios/Runner/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName VPN" $P
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" $P
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true" $P
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" $P
 
       - name: Add tunnel extension target
         run: |

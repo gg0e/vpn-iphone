@@ -1,5 +1,8 @@
 // Server sources: free public lists, WARP, and the user's own link.
+// Nodes are probed from the phone (inside Iran's network) before connecting,
+// so servers that are blocked or dead from here are dropped.
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/services.dart' show rootBundle;
@@ -20,11 +23,11 @@ class Source {
 }
 
 const sources = <Source>[
-  Source('auto', 'تلقائي (الأسرع)', 'يجمع كل السيرفرات المجانية ويختار الأسرع', SourceKind.auto),
-  Source('warp', 'Cloudflare WARP', 'مجاني وسريع، ساعات ينحظر', SourceKind.warp),
-  Source('free1', 'مجاني 1 (الأسرع)', 'مفحوصة ومحدّثة كل 15 دقيقة', SourceKind.freeList,
+  Source('auto', 'تلقائي (الأسرع)', 'يجمع كل السيرفرات، يفحصها من تلفونك ويختار الأسرع', SourceKind.auto),
+  Source('warp', 'Cloudflare WARP', 'مجاني، 4 منافذ مختلفة', SourceKind.warp),
+  Source('free1', 'مجاني 1 (الأسرع)', 'محدّثة كل 15 دقيقة', SourceKind.freeList,
       '0xRadikal/Free-v2ray-Configs/main/fast/configs.txt'),
-  Source('free2', 'مجاني 2 (خاص لإيران)', 'Reality و Hysteria2، سيرفرات قريبة (ألمانيا، هولندا، تركيا)', SourceKind.freeList,
+  Source('free2', 'مجاني 2 (خاص لإيران)', 'Reality و Hysteria2، سيرفرات قريبة', SourceKind.freeList,
       'morpheusadam/v2ray-config/main/subs/bundles/iran.txt'),
   Source('free3', 'مجاني 3 (VLESS)', 'قائمة مفلترة', SourceKind.freeList,
       'MatinGhanbari/v2ray-configs/main/subscriptions/filtered/subs/vless.txt'),
@@ -32,6 +35,23 @@ const sources = <Source>[
       '0xRadikal/Free-v2ray-Configs/main/protocols/hysteria2.txt'),
   Source('custom', 'سيرفري الخاص', 'رابط VLESS أو اشتراك تلصقه انت', SourceKind.custom),
 ];
+
+/// One server: its sing-box object plus what the UI shows about it.
+class Node {
+  final Map<String, dynamic> object;
+  final String name;
+  final bool endpoint; // WARP endpoints go in "endpoints", not "outbounds"
+  int? tcpMs;
+  Node(this.object, this.name, {this.endpoint = false});
+
+  String get tag => object['tag'] as String;
+  String get type => object['type'] as String;
+  String get server => (object['server'] ?? (object['peers'] as List?)?.first['address'] ?? '').toString();
+  int get port => (object['server_port'] ?? (object['peers'] as List?)?.first['port'] ?? 0) as int;
+  bool get udp => type == 'hysteria2' || type == 'wireguard';
+
+  Map<String, dynamic> toInfo() => {'tag': tag, 'name': name, 'type': type, 'server': server};
+}
 
 /// GitHub raw is often blocked in Iran, so try mirrors too.
 List<Uri> _mirrors(String path) {
@@ -62,14 +82,20 @@ Future<String> _fetch(List<Uri> urls) async {
 
 int _counter = 0;
 
-/// Parses links into outbounds, keeping a random sample of at most [limit].
-List<Map<String, dynamic>> _outbounds(List<String> links, int limit) {
+/// Parses up to [limit] random links into nodes.
+List<Node> _parse(List<String> links, int limit) {
   final shuffled = [...links]..shuffle(Random());
-  final out = <Map<String, dynamic>>[];
+  final out = <Node>[];
+  final seen = <String>{};
   for (final l in shuffled) {
     if (out.length >= limit) break;
     final o = parseLink(l, 'n${++_counter}');
-    if (o != null) out.add(o);
+    if (o == null) continue;
+    final key = '${o['server']}:${o['server_port']}';
+    if (!seen.add(key)) continue;
+    var name = remarkOf(l);
+    if (name.length > 45) name = name.substring(0, 45);
+    out.add(Node(o, name.isEmpty ? key : name));
   }
   return out;
 }
@@ -91,51 +117,88 @@ Future<List<String>> _customLinks(String input) async {
   return splitLinks(text);
 }
 
-class Built {
-  final List<Map<String, dynamic>> outbounds;
-  final Map<String, dynamic>? warp;
-  Built(this.outbounds, this.warp);
-}
-
-/// Collects the outbounds for the chosen source.
-Future<Built> buildSource(Source s, String customInput) async {
-  switch (s.kind) {
-    case SourceKind.warp:
-      return Built([], await warpEndpoint());
-    case SourceKind.freeList:
-      final o = _outbounds(await _freeLinks(s), 30);
-      if (o.isEmpty) throw Exception('ما لقيت سيرفرات صالحة بهذي القائمة');
-      return Built(o, null);
-    case SourceKind.custom:
-      if (customInput.trim().isEmpty) throw Exception('الصق رابطك أول');
-      final o = _outbounds(await _customLinks(customInput), 50);
-      if (o.isEmpty) throw Exception('الرابط مو مدعوم أو غلط');
-      return Built(o, null);
-    case SourceKind.auto:
-      final lists = await Future.wait(sources
-          .where((x) => x.kind == SourceKind.freeList)
-          .map((x) => _freeLinks(x).catchError((_) => <String>[])));
-      final out = <Map<String, dynamic>>[];
-      for (final l in lists) {
-        out.addAll(_outbounds(l, 12));
-      }
-      if (customInput.trim().isNotEmpty) {
-        try {
-          out.addAll(_outbounds(await _customLinks(customInput), 20));
-        } catch (_) {}
-      }
-      Map<String, dynamic>? warp;
+/// TCP-connects to every TCP node from the phone and records the time.
+/// Blocked or dead servers fail here and are dropped.
+Future<void> _probe(List<Node> nodes, void Function(String) progress) async {
+  final tcp = nodes.where((n) => !n.udp).toList();
+  var done = 0;
+  for (var i = 0; i < tcp.length; i += 50) {
+    await Future.wait(tcp.skip(i).take(50).map((n) async {
+      final sw = Stopwatch()..start();
       try {
-        warp = await warpEndpoint();
+        final s = await Socket.connect(n.server, n.port, timeout: const Duration(seconds: 3));
+        n.tcpMs = sw.elapsedMilliseconds;
+        s.destroy();
       } catch (_) {}
-      if (out.isEmpty && warp == null) throw Exception('ما كدرت أجيب أي سيرفر');
-      return Built(out, warp);
+      done++;
+    }));
+    progress('فحص السيرفرات من تلفونك: $done / ${tcp.length}');
   }
 }
 
-/// Builds the full sing-box 1.11 config.
-String buildConfig(Built b) {
-  final tags = [for (final o in b.outbounds) o['tag'], if (b.warp != null) 'warp'];
+/// Keeps the fastest reachable TCP nodes plus a few UDP ones.
+List<Node> _pick(List<Node> nodes, {int tcp = 25, int udp = 6}) {
+  final ok = nodes.where((n) => !n.udp && n.tcpMs != null).toList()..sort((a, b) => a.tcpMs!.compareTo(b.tcpMs!));
+  final u = nodes.where((n) => n.udp).take(udp).toList();
+  return [...ok.take(tcp), ...u];
+}
+
+Future<List<Node>> _warpNodes() async {
+  final eps = await warpEndpoints();
+  return [
+    for (var i = 0; i < eps.length; i++)
+      Node(eps[i], 'Cloudflare WARP ${i + 1} (${warpPeers[i][0]}:${warpPeers[i][1]})', endpoint: true),
+  ];
+}
+
+/// Collects, probes and picks the nodes for the chosen source.
+Future<List<Node>> buildNodes(Source s, String customInput, void Function(String) progress) async {
+  List<Node> nodes;
+  switch (s.kind) {
+    case SourceKind.warp:
+      progress('تجهيز WARP...');
+      return _warpNodes();
+    case SourceKind.freeList:
+      progress('تحميل القائمة...');
+      nodes = _parse(await _freeLinks(s), 150);
+      if (nodes.isEmpty) throw Exception('ما لقيت سيرفرات صالحة بهذي القائمة');
+      await _probe(nodes, progress);
+      nodes = _pick(nodes);
+    case SourceKind.custom:
+      if (customInput.trim().isEmpty) throw Exception('الصق رابطك أول');
+      progress('تحميل رابطك...');
+      nodes = _parse(await _customLinks(customInput), 100);
+      if (nodes.isEmpty) throw Exception('الرابط مو مدعوم أو غلط');
+      await _probe(nodes, progress);
+      // Keep the user's own servers even if the probe failed: they know them.
+      nodes = [..._pick(nodes, tcp: 50, udp: 50), ...nodes.where((n) => !n.udp && n.tcpMs == null)];
+    case SourceKind.auto:
+      progress('تحميل كل القوائم...');
+      final lists = await Future.wait(sources
+          .where((x) => x.kind == SourceKind.freeList)
+          .map((x) => _freeLinks(x).catchError((_) => <String>[])));
+      nodes = [for (final l in lists) ..._parse(l, 70)];
+      if (customInput.trim().isNotEmpty) {
+        try {
+          nodes.addAll(_parse(await _customLinks(customInput), 30));
+        } catch (_) {}
+      }
+      await _probe(nodes, progress);
+      nodes = _pick(nodes, tcp: 30, udp: 8);
+      try {
+        nodes.addAll(await _warpNodes());
+      } catch (_) {}
+  }
+  if (nodes.isEmpty) throw Exception('كل السيرفرات بهذي القائمة محظورة أو ميتة، جرب قائمة ثانية');
+  return nodes;
+}
+
+const testUrl = 'https://www.gstatic.com/generate_204';
+
+/// Builds the full sing-box 1.11 config. "proxy" is a selector (auto + every
+/// node) so the app can switch servers through the Clash API.
+String buildConfig(List<Node> nodes, String secret) {
+  final tags = [for (final n in nodes) n.tag];
   final cfg = <String, dynamic>{
     'log': {'level': 'warn'},
     'dns': {
@@ -160,17 +223,26 @@ String buildConfig(Built b) {
     ],
     'outbounds': [
       {
-        'type': 'urltest',
+        'type': 'selector',
         'tag': 'proxy',
-        'outbounds': tags,
-        'url': 'https://www.gstatic.com/generate_204',
-        'interval': '5m',
-        'tolerance': 150,
+        'outbounds': ['auto', ...tags],
+        'default': 'auto',
+        'interrupt_exist_connections': true,
       },
-      ...b.outbounds,
+      {
+        'type': 'urltest',
+        'tag': 'auto',
+        'outbounds': tags,
+        'url': testUrl,
+        'interval': '1m',
+        'tolerance': 80,
+        'interrupt_exist_connections': true,
+      },
+      for (final n in nodes)
+        if (!n.endpoint) n.object,
       {'type': 'direct', 'tag': 'direct'},
     ],
-    if (b.warp != null) 'endpoints': [b.warp],
+    if (nodes.any((n) => n.endpoint)) 'endpoints': [for (final n in nodes) if (n.endpoint) n.object],
     'route': {
       'rules': [
         {'action': 'sniff'},
@@ -179,6 +251,9 @@ String buildConfig(Built b) {
       ],
       'final': 'proxy',
       'auto_detect_interface': true,
+    },
+    'experimental': {
+      'clash_api': {'external_controller': '127.0.0.1:9090', 'secret': secret},
     },
   };
   return jsonEncode(cfg);

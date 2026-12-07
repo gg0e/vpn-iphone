@@ -285,3 +285,17 @@ Map<String, dynamic>? parseLink(String link, String tag) {
   } catch (_) {}
   return null;
 }
+
+/// The display name (the part after '#') of a share link.
+String remarkOf(String link) {
+  try {
+    if (link.startsWith('vmess://')) {
+      final j = jsonDecode(b64Decode(link.substring(8).split('#').first)) as Map<String, dynamic>;
+      final ps = (j['ps'] ?? '').toString();
+      if (ps.isNotEmpty) return ps;
+    }
+    final i = link.indexOf('#');
+    if (i >= 0) return _dec(link.substring(i + 1)).trim();
+  } catch (_) {}
+  return '';
+}

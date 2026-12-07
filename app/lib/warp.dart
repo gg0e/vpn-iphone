@@ -45,8 +45,16 @@ Future<Map<String, dynamic>> _register() async {
   };
 }
 
-/// Returns a sing-box wireguard endpoint tagged "warp" (registers once, then cached).
-Future<Map<String, dynamic>> warpEndpoint() async {
+/// WARP endpoints on several IP:port pairs, because Iran blocks some of them.
+const warpPeers = [
+  ['162.159.192.1', 2408],
+  ['188.114.97.1', 878],
+  ['162.159.195.10', 4500],
+  ['188.114.98.224', 1701],
+];
+
+/// Returns sing-box wireguard endpoints tagged warp1..warp4 (registers once, then cached).
+Future<List<Map<String, dynamic>>> warpEndpoints() async {
   final prefs = await SharedPreferences.getInstance();
   Map<String, dynamic> acc;
   final saved = prefs.getString(_prefsKey);
@@ -56,21 +64,24 @@ Future<Map<String, dynamic>> warpEndpoint() async {
     acc = await _register();
     await prefs.setString(_prefsKey, jsonEncode(acc));
   }
-  return {
-    'type': 'wireguard',
-    'tag': 'warp',
-    'address': ['${acc['v4']}/32', '${acc['v6']}/128'],
-    'private_key': acc['private_key'],
-    'mtu': 1280,
-    'peers': [
+  return [
+    for (var i = 0; i < warpPeers.length; i++)
       {
-        'address': '162.159.192.1',
-        'port': 2408,
-        'public_key': acc['peer_public_key'],
-        'allowed_ips': ['0.0.0.0/0', '::/0'],
-        'reserved': acc['reserved'],
-        'persistent_keepalive_interval': 25,
+        'type': 'wireguard',
+        'tag': 'warp${i + 1}',
+        'address': ['${acc['v4']}/32', '${acc['v6']}/128'],
+        'private_key': acc['private_key'],
+        'mtu': 1280,
+        'peers': [
+          {
+            'address': warpPeers[i][0],
+            'port': warpPeers[i][1],
+            'public_key': acc['peer_public_key'],
+            'allowed_ips': ['0.0.0.0/0', '::/0'],
+            'reserved': acc['reserved'],
+            'persistent_keepalive_interval': 25,
+          }
+        ],
       }
-    ],
-  };
+  ];
 }
