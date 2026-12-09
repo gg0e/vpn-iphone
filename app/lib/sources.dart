@@ -275,6 +275,7 @@ String buildConfig(List<Node> nodes, String secret) {
       ],
       'rules': [
         {'outbound': 'any', 'server': 'local'},
+        {'domain_suffix': ['.ir'], 'server': 'local'},
       ],
       'final': 'remote',
       'strategy': 'ipv4_only',
@@ -315,6 +316,8 @@ String buildConfig(List<Node> nodes, String secret) {
         {'action': 'sniff'},
         {'protocol': 'dns', 'action': 'hijack-dns'},
         {'ip_is_private': true, 'outbound': 'direct'},
+        // Iranian sites (banks, payment, local services) go direct: faster and they block foreign IPs.
+        {'domain_suffix': ['.ir'], 'outbound': 'direct'},
       ],
       'final': 'proxy',
       'auto_detect_interface': true,

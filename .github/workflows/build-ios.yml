@@ -1,4 +1,4 @@
-name: Build iOS IPA
+name: Build apps (iOS + Android)
 
 on:
   push:
@@ -108,3 +108,76 @@ jobs:
           prerelease: true
           target_commitish: ${{ github.sha }}
           files: VPN.ipa
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.24.5"
+          channel: stable
+
+      - name: Cache sing-box core (Android)
+        id: libbox
+        uses: actions/cache@v4
+        with:
+          path: libbox.aar
+          key: libbox-${{ env.SING_BOX_VERSION }}-android-arm64-v1
+
+      - uses: actions/setup-go@v5
+        if: steps.libbox.outputs.cache-hit != 'true'
+        with:
+          go-version: "1.24"
+          cache: false
+
+      - name: Build sing-box core (libbox.aar)
+        if: steps.libbox.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch "$SING_BOX_VERSION" https://github.com/SagerNet/sing-box.git sing-box
+          cd sing-box
+          go install -v github.com/sagernet/gomobile/cmd/gomobile@v0.1.4
+          go install -v github.com/sagernet/gomobile/cmd/gobind@v0.1.4
+          go run ./cmd/internal/build_libbox -target android -platform android/arm64
+          mv libbox.aar ../
+
+      - name: Bundle fallback free servers
+        working-directory: app
+        run: |
+          : > assets/fallback.txt
+          R=https://raw.githubusercontent.com
+          for u in paranoideveloper/CoreForge-Collector2/main/subscription_raw.txt 0xRadikal/Free-v2ray-Configs/main/fast/configs.txt morpheusadam/v2ray-config/main/subs/bundles/iran.txt; do
+            curl -fsSL "$R/$u" | grep '://' | head -n 400 >> assets/fallback.txt || true
+          done
+
+      - name: Generate Android project
+        run: |
+          cd app && flutter create --platforms=android --org com.gg0e --project-name vpn_iphone . && cd ..
+          python3 scripts/patch_android.py app
+
+      - name: Build APK
+        working-directory: app
+        run: |
+          flutter build apk --release --target-platform android-arm64
+          cp build/app/outputs/flutter-apk/app-release.apk ../VPN.apk
+          ls -lh ../VPN.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VPN-apk
+          path: VPN.apk
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-${{ github.run_number }}
+          name: VPN Android ${{ github.run_number }}
+          prerelease: true
+          target_commitish: ${{ github.sha }}
+          files: VPN.apk

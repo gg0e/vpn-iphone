@@ -3,3 +3,4 @@ app/build/
 app/.dart_tool/
 app/Payload/
 *.ipa
+app/android/
