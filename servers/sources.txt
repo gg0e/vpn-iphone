@@ -1,34 +1,20 @@
-# Sources the robot tests every 3 hours. Direct raw URLs, or gh:owner/repo
-# (the robot finds that repo's subscription files; skipped if not updated in 14 days).
-
-# current app sources
-https://raw.githubusercontent.com/paranoideveloper/CoreForge-Collector2/main/subscription_raw.txt
+# Sources the robot tests every 3 hours (raw URLs, or gh:owner/repo to auto-find files).
+# Pruned by the first report: only sources that had live servers.
 https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/fast/configs.txt
 https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/protocols/hysteria2.txt
+https://raw.githubusercontent.com/paranoideveloper/CoreForge-Collector2/main/subscription_raw.txt
+https://raw.githubusercontent.com/looomix/Node-Configs/main/configs/protocols/Vless.txt
+https://raw.githubusercontent.com/looomix/Node-Configs/main/configs/protocols/AllProtocols.b64.txt
 https://raw.githubusercontent.com/morpheusadam/v2ray-config/main/subs/bundles/iran.txt
-https://raw.githubusercontent.com/MatinGhanbari/v2ray-configs/main/subscriptions/filtered/subs/vless.txt
-
-# lesser-known collectors
-gh:Amirrezaheydari81/free-v2ray-for-iran
-gh:Mehinator/Derafsh
-gh:NamiraNet/V2Configs
-gh:V2HUBIR/V2HUBIR-Free-V2Ray-Configs-free-Sub
-gh:kiacoder/blackout-kit
-gh:Parsabrg/nebula-vpn
-gh:jafarm83/ConfigV2Ray
-gh:rzashakeri/v2ray-configs
-gh:CNT-Cafe/Public-Configs
-gh:ProblemTheCode/SylphNet-public
-gh:looomix/Node-Configs
-gh:OneForAllHub/HotaruNet
-gh:Mokafela/Config-Finder
-gh:amirkma/proxykma
-gh:AriyanMLZM/github-v2ray-configs
-gh:hamedmoradi70701-dotcom/Free-v2ray-Configs
-gh:BIN-Network/Free-VPN-Configs
-gh:CAA-Family/CAA_V2ray
-gh:3000S-HTTP/sNSub
-gh:q31r/Qode-free-v2ray-proxy
-gh:wlunlocker/vpn-configs
-gh:gbcwror/v2ray-tester
-gh:Bllare/V2ray-Configs
+https://raw.githubusercontent.com/Mehinator/Derafsh/main/derafsh_sub.txt
+https://raw.githubusercontent.com/hamedmoradi70701-dotcom/Free-v2ray-Configs/main/protocols/vless.txt
+https://raw.githubusercontent.com/BIN-Network/Free-VPN-Configs/main/catalog/vless.txt
+https://raw.githubusercontent.com/BIN-Network/Free-VPN-Configs/main/catalog/all.txt
+https://raw.githubusercontent.com/ProblemTheCode/SylphNet-public/main/sub/sub.txt
+https://raw.githubusercontent.com/AriyanMLZM/github-v2ray-configs/main/Splitted-By_Protocol/vless.txt
+https://raw.githubusercontent.com/V2HUBIR/V2HUBIR-Free-V2Ray-Configs-free-Sub/main/sub.txt
+https://raw.githubusercontent.com/CNT-Cafe/Public-Configs/main/%E2%9C%A7%20Public%20Configs
+https://raw.githubusercontent.com/CAA-Family/CAA_V2ray/main/All-Configs
+https://raw.githubusercontent.com/q31r/Qode-free-v2ray-proxy/main/irancell.txt
+https://raw.githubusercontent.com/gbcwror/v2ray-tester/main/configs/cloudflare/cf-1.txt
+https://raw.githubusercontent.com/Mokafela/Config-Finder/master/split/sub-ALL.txt

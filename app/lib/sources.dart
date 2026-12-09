@@ -26,14 +26,16 @@ class Source {
 const sources = <Source>[
   Source('auto', 'تلقائي (الأسرع)', 'يجمع كل السيرفرات، يفحصها من تلفونك ويختار الأسرع', SourceKind.auto),
   Source('warp', 'Cloudflare WARP', 'مجاني، 4 منافذ مختلفة', SourceKind.warp),
+  Source('mine', 'قائمتي المفحوصة ⭐⭐', 'روبوت يفحصها كل 3 ساعات: بس الشغالة والأسرع، من مصادر قليلة الضغط', SourceKind.freeList,
+      'release:servers/best.txt'),
   Source('coreforge', 'مجاني 0 (مفحوص بالسرعة) ⭐', 'مرتبة حسب سرعة التنزيل، أنواع تعبر فلترة إيران', SourceKind.freeList,
       'paranoideveloper/CoreForge-Collector2/main/subscription_raw.txt'),
   Source('free1', 'مجاني 1 (الأسرع)', 'محدّثة كل 15 دقيقة', SourceKind.freeList,
       '0xRadikal/Free-v2ray-Configs/main/fast/configs.txt'),
   Source('free2', 'مجاني 2 (خاص لإيران)', 'Reality و Hysteria2، سيرفرات قريبة', SourceKind.freeList,
       'morpheusadam/v2ray-config/main/subs/bundles/iran.txt'),
-  Source('free3', 'مجاني 3 (VLESS)', 'قائمة مفلترة', SourceKind.freeList,
-      'MatinGhanbari/v2ray-configs/main/subscriptions/filtered/subs/vless.txt'),
+  Source('free3', 'مجاني 3 (VLESS قليل الضغط)', 'مستودع صغير ما يعرفه أحد', SourceKind.freeList,
+      'looomix/Node-Configs/main/configs/protocols/Vless.txt'),
   Source('free4', 'مجاني 4 (Hysteria2)', 'سريع على النت الضعيف', SourceKind.freeList,
       '0xRadikal/Free-v2ray-Configs/main/protocols/hysteria2.txt'),
   Source('custom', 'سيرفري الخاص', 'رابط VLESS أو اشتراك تلصقه انت', SourceKind.custom),
@@ -59,6 +61,10 @@ class Node {
 
 /// GitHub raw is often blocked in Iran, so try mirrors too.
 List<Uri> _mirrors(String path) {
+  if (path.startsWith('release:')) {
+    final gh = 'https://github.com/gg0e/vpn-iphone/releases/download/${path.substring(8)}';
+    return [Uri.parse(gh), Uri.parse('https://ghfast.top/$gh'), Uri.parse('https://gh-proxy.com/$gh')];
+  }
   final parts = path.split('/');
   final owner = parts[0], repo = parts[1], branch = parts[2];
   final file = parts.sublist(3).join('/');
@@ -244,7 +250,9 @@ Future<List<Node>> buildNodes(Source s, String customInput, void Function(String
       final lists = await Future.wait(sources
           .where((x) => x.kind == SourceKind.freeList)
           .map((x) => _freeLinks(x).catchError((_) => <String>[])));
-      nodes = [for (final l in lists) ..._parse(l, 60)];
+      // The robot-tested list gets the biggest share.
+      final ids = sources.where((x) => x.kind == SourceKind.freeList).map((x) => x.id).toList();
+      nodes = [for (var i = 0; i < lists.length; i++) ..._parse(lists[i], ids[i] == 'mine' ? 80 : 40)];
       if (customInput.trim().isNotEmpty) {
         try {
           nodes.addAll(_parse(await _customLinks(customInput), 30));

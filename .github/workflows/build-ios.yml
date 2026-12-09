@@ -55,7 +55,7 @@ jobs:
       - name: Bundle fallback free servers
         working-directory: app
         run: |
-          : > assets/fallback.txt
+          curl -fsSL https://github.com/gg0e/vpn-iphone/releases/download/servers/best.txt > assets/fallback.txt || : > assets/fallback.txt
           R=https://raw.githubusercontent.com
           for u in paranoideveloper/CoreForge-Collector2/main/subscription_raw.txt 0xRadikal/Free-v2ray-Configs/main/fast/configs.txt morpheusadam/v2ray-config/main/subs/bundles/iran.txt; do
             curl -fsSL "$R/$u" | grep '://' | head -n 400 >> assets/fallback.txt || true
@@ -150,7 +150,7 @@ jobs:
       - name: Bundle fallback free servers
         working-directory: app
         run: |
-          : > assets/fallback.txt
+          curl -fsSL https://github.com/gg0e/vpn-iphone/releases/download/servers/best.txt > assets/fallback.txt || : > assets/fallback.txt
           R=https://raw.githubusercontent.com
           for u in paranoideveloper/CoreForge-Collector2/main/subscription_raw.txt 0xRadikal/Free-v2ray-Configs/main/fast/configs.txt morpheusadam/v2ray-config/main/subs/bundles/iran.txt; do
             curl -fsSL "$R/$u" | grep '://' | head -n 400 >> assets/fallback.txt || true
