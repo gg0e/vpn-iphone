@@ -1,0 +1,55 @@
+name: Refresh server list
+
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths: ["servers/sources.txt", "app/tool/build_list.dart", ".github/workflows/servers.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: servers
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.24.5"
+          channel: stable
+
+      - name: Download sing-box
+        run: |
+          curl -fsSL -o sb.tgz https://github.com/SagerNet/sing-box/releases/download/v1.11.15/sing-box-1.11.15-linux-amd64.tar.gz
+          tar xzf sb.tgz
+          mv sing-box-1.11.15-linux-amd64/sing-box ./sing-box-bin
+          ./sing-box-bin version | head -1
+
+      - name: Test servers and build list
+        working-directory: app
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          flutter pub get
+          dart run tool/build_list.dart ../servers/sources.txt ../sing-box-bin ../out
+          cat ../out/report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish list
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: servers
+          name: Server list (auto-updated)
+          prerelease: true
+          make_latest: false
+          files: |
+            out/best.txt
+            out/report.md

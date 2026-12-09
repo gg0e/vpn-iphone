@@ -1,0 +1,34 @@
+# Sources the robot tests every 3 hours. Direct raw URLs, or gh:owner/repo
+# (the robot finds that repo's subscription files; skipped if not updated in 14 days).
+
+# current app sources
+https://raw.githubusercontent.com/paranoideveloper/CoreForge-Collector2/main/subscription_raw.txt
+https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/fast/configs.txt
+https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/protocols/hysteria2.txt
+https://raw.githubusercontent.com/morpheusadam/v2ray-config/main/subs/bundles/iran.txt
+https://raw.githubusercontent.com/MatinGhanbari/v2ray-configs/main/subscriptions/filtered/subs/vless.txt
+
+# lesser-known collectors
+gh:Amirrezaheydari81/free-v2ray-for-iran
+gh:Mehinator/Derafsh
+gh:NamiraNet/V2Configs
+gh:V2HUBIR/V2HUBIR-Free-V2Ray-Configs-free-Sub
+gh:kiacoder/blackout-kit
+gh:Parsabrg/nebula-vpn
+gh:jafarm83/ConfigV2Ray
+gh:rzashakeri/v2ray-configs
+gh:CNT-Cafe/Public-Configs
+gh:ProblemTheCode/SylphNet-public
+gh:looomix/Node-Configs
+gh:OneForAllHub/HotaruNet
+gh:Mokafela/Config-Finder
+gh:amirkma/proxykma
+gh:AriyanMLZM/github-v2ray-configs
+gh:hamedmoradi70701-dotcom/Free-v2ray-Configs
+gh:BIN-Network/Free-VPN-Configs
+gh:CAA-Family/CAA_V2ray
+gh:3000S-HTTP/sNSub
+gh:q31r/Qode-free-v2ray-proxy
+gh:wlunlocker/vpn-configs
+gh:gbcwror/v2ray-tester
+gh:Bllare/V2ray-Configs
